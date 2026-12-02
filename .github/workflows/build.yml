@@ -1,7 +1,8 @@
 name: Build APK
 
-# Every push builds the APK. On main it is also published as a GitHub release
-# (tag v<run number>), which Obtainium can watch for updates.
+# Every push builds the APK, with the web app (submodule web/) bundled inside. On main
+# it is also published as a GitHub release (tag v<run number>, needs the signing
+# secrets), which Obtainium can watch for updates.
 on:
   push:
   workflow_dispatch:
@@ -17,6 +18,8 @@ jobs:
       VERSION_NAME: 1.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - uses: actions/setup-java@v4
         with:
@@ -27,10 +30,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
 
       # ubuntu-latest already has the Android SDK (ANDROID_HOME); Gradle fetches platform 36 if needed.
 
       - run: npm ci
+      # The web app, built for the APK (no service worker), copied to www/.
+      - run: npm run web
       - run: npx cap sync android
 
       - name: Decode signing key

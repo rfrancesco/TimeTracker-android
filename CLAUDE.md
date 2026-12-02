@@ -1,8 +1,12 @@
 # Time Tracker Android wrapper: notes for Claude
 
-Capacitor 8 wrapper for the web app in rfrancesco/TimeTracker (its CLAUDE.md has
-the data invariants). The app loads `server.url` = GitHub Pages; `www/` only holds
-an offline error page. Owner's phone: Pixel 6a, Android 17.
+Capacitor 8 app for the web app in rfrancesco/TimeTracker (its CLAUDE.md has the data
+invariants). `main` **bundles** it: submodule `web/` → `npm run web` (its `build:app`:
+no service worker) → `www/` (git-ignored) → `cap sync`. No `server.url`, no INTERNET
+(`tools:node="remove"` in the manifest). Web changes need a submodule bump
+(`npm run update-web`) and a new APK. Branch `remote` = the old wrapper that loads
+GitHub Pages (with the load-error retry and offline page). Owner's phone: Pixel 6a,
+Android 17.
 
 ## Native code (android/app/src/main/java/io/github/rfrancesco/timetracker)
 - `TimeTrackerPlugin`: plugin "TimeTracker": `showTimer({start,title,color,onColor,icon,promote,showTime})`,
@@ -23,24 +27,22 @@ an offline error page. Owner's phone: Pixel 6a, Android 17.
 - Haptics: `haptic({kind: tick|long|confirm})` → `performHapticFeedback` (no VIBRATE
   permission). The WebView's own haptic feedback is disabled (its long-press buzz came
   on Android's schedule, not the web app's), so the web app's gestures decide.
-- Load errors: `MainActivity` wraps Capacitor's `BridgeWebViewClient`: a failed
-  main-frame load of the web app is recorded (`LoadErrors`, shown by `status()` →
-  `lastLoadError` and on the error page) and retried once after 700 ms (a cold start
-  can race the service worker) before the error page (`www/index.html`), which keeps
-  retrying (every 5 s, on `online`, Retry button). `status()` also reports
-  `longPressTimeout` (ViewConfiguration) for the web app's holds.
+- `status()` reports `longPressTimeout` (ViewConfiguration) for the web app's holds;
+  `lastLoadError` only ever came from the `remote` wrapper (optional field, absent here).
 - `MainActivity`: back = WebView goBack (the web app's history guards close dialogs);
   `onNewIntent` with the open-Timer extra → `openTimer` event.
 
 ## Principles
-- Minimal permissions: INTERNET, POST_NOTIFICATIONS, POST_PROMOTED_NOTIFICATIONS.
+- Minimal permissions: POST_NOTIFICATIONS, POST_PROMOTED_NOTIFICATIONS (no INTERNET).
   No foreground service, no boot receiver.
 - No suggestions/automation until the owner decides.
 
 ## Build
-- CI: `.github/workflows/build.yml` (every push → APK artifact; main + signing
-  secrets → release for Obtainium). versionCode = run number.
+- CI: `.github/workflows/build.yml` (checks out the submodule, `npm run web`, every push →
+  APK artifact; main + signing secrets → release for Obtainium). versionCode = run number.
+  No signing secrets yet: debug-signed, so each new APK = export → uninstall → install →
+  restore (the owner accepts this for now).
 - Locally: `npm run build:debug`. In Claude's cloud sandbox the Gradle wrapper
   download is blocked; use a system Gradle 8.14 and `local.properties` with sdk.dir.
 - Things only testable on the phone: the chip, lock-screen auth, share sheet,
-  permission prompt. Say so explicitly.
+  permission prompt, the bundled app starting with no network. Say so explicitly.

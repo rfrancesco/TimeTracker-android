@@ -1,11 +1,13 @@
 {
   "name": "timetracker-android",
   "version": "1.0.0",
-  "description": "Android wrapper for Time Tracker: loads the web app, adds the running-timer Live Update notification.",
+  "description": "Time Tracker for Android: the web app (submodule web/) bundled with Capacitor, plus the running-timer notification.",
   "scripts": {
-    "sync": "cap sync android",
-    "build:debug": "cap sync android && cd android && ./gradlew assembleDebug",
-    "build:release": "cap sync android && cd android && ./gradlew assembleRelease"
+    "web": "cd web && npm ci && npm run build:app && cd .. && rm -rf www && cp -r web/dist-app www",
+    "update-web": "git submodule update --remote web",
+    "sync": "npm run web && cap sync android",
+    "build:debug": "npm run sync && cd android && ./gradlew assembleDebug",
+    "build:release": "npm run sync && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
